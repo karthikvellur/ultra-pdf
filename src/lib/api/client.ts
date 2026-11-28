@@ -15,6 +15,8 @@ export interface BackendTools {
   qpdf: boolean;
   tesseract: boolean;
   poppler: boolean;
+  /** Absent on backends deployed before digital signing existed. */
+  signing?: boolean;
 }
 
 export interface BackendHealth {

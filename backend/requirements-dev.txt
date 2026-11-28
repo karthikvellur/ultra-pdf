@@ -1,0 +1,4 @@
+# Test-only dependencies. Run from backend/:  .venv/bin/python -m pytest tests/ -p no:anyio
+-r requirements.txt
+pytest==9.2.0
+httpx==0.29.0  # FastAPI TestClient

@@ -529,3 +529,94 @@
   font-size: 12px;
   font-style: italic;
 }
+
+/* Digital Signature — live preview of the signature box on the page */
+.ds-box {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4%;
+  padding: 0.5% 1.5%;
+  border: 1.5px dashed var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary-soft) 55%, transparent);
+  border-radius: 3px;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ds-box__sig {
+  width: 46%;
+  height: 90%;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.ds-box__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 9px;
+  line-height: 1.25;
+  color: #1c1c1e;
+  white-space: nowrap;
+}
+
+.ds-box__text strong {
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Verify Signatures */
+.sig-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.sig-result__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.sig-result__badge {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 15px;
+  color: #fff;
+}
+
+.sig-result__badge--ok { background: var(--color-success); }
+.sig-result__badge--warn { background: #b45309; }
+.sig-result__badge--bad { background: var(--color-primary); }
+
+.sig-result__title {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.sig-result__subtitle {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.sig-result__details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 18px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.sig-result__details dt { color: var(--color-text-muted); }
+.sig-result__details dd { margin: 0; overflow-wrap: anywhere; }

@@ -30,6 +30,9 @@ class Settings:
     max_upload_bytes: int = int(os.getenv("ULTRA_PDF_MAX_UPLOAD", str(100 * 1024 * 1024)))
     cors_origins: list[str] = field(default_factory=_origins)
     cors_origin_regex: str | None = field(default_factory=_origin_regex)
+    # RFC 3161 timestamp authority for digital signatures. DigiCert's public
+    # TSA is free and widely trusted by PDF readers.
+    tsa_url: str = os.getenv("ULTRA_PDF_TSA_URL", "http://timestamp.digicert.com")
 
 
 settings = Settings()

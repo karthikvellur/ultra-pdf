@@ -15,7 +15,14 @@ class ToolRuntime:
             "qpdf": self._has("qpdf"),
             "tesseract": self._has("tesseract"),
             "poppler": self._has("pdftoppm"),
+            "signing": self._has_module("pyhanko"),
         }
+
+    @staticmethod
+    def _has_module(name: str) -> bool:
+        import importlib.util
+
+        return importlib.util.find_spec(name) is not None
 
     @staticmethod
     def _has(binary: str) -> bool:

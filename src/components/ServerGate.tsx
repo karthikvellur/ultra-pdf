@@ -10,7 +10,7 @@ export function ServerGate({
   requiredTool,
   children,
 }: {
-  requiredTool?: 'ghostscript' | 'qpdf' | 'tesseract' | 'poppler';
+  requiredTool?: 'ghostscript' | 'qpdf' | 'tesseract' | 'poppler' | 'signing';
   children: ReactNode;
 }) {
   const { status, tools, recheck } = useBackend();

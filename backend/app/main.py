@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .routers import security, transform, convert, ocr, edit
+from .routers import security, transform, convert, ocr, edit, sign
 from .tools import tool_runtime
 
 app = FastAPI(
@@ -39,6 +39,7 @@ app.include_router(transform.router)
 app.include_router(convert.router)
 app.include_router(ocr.router)
 app.include_router(edit.router)
+app.include_router(sign.router)
 
 
 @app.get("/api/health")
