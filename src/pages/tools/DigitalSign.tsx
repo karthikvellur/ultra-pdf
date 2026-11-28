@@ -18,6 +18,15 @@ const PAGE_WIDTH = 520;
 // Signature box: fraction of page width, and its on-screen height/width ratio.
 const BOX_W = 0.4;
 const BOX_ASPECT = 0.25;
+const MIN_BOX_W = 0.15;
+
+interface Drag {
+  mode: 'move' | 'resize';
+  startX: number;
+  startY: number;
+  start: SignPlacement;
+  rect: DOMRect;
+}
 
 type CertMode = 'have' | 'create';
 
@@ -55,6 +64,7 @@ export function DigitalSign() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ signer: string; timestamp: string } | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<Drag | null>(null);
 
   const { doc } = usePdfRenderer(file?.bytes ?? null);
 
@@ -111,14 +121,12 @@ export function DigitalSign() {
     setResult(null);
   }
 
-  function handlePlace(e: React.MouseEvent) {
-    if (!visible) return;
-    const rect = overlayRef.current!.getBoundingClientRect();
-    const width = BOX_W;
-    const height = (BOX_W * rect.width * BOX_ASPECT) / rect.height;
-    // Center the box on the click, kept fully on the page.
-    const cx = (e.clientX - rect.left) / rect.width;
-    const cy = (e.clientY - rect.top) / rect.height;
+  /** Center a box (keeping the current size, if any) on a normalized point. */
+  function placeAt(cx: number, cy: number) {
+    const rect = overlayRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const width = placement?.width ?? BOX_W;
+    const height = boxHeight(width, rect);
     setPlacement({
       page: pageIndex,
       x: clamp(cx - width / 2, 0, 1 - width),
@@ -127,6 +135,73 @@ export function DigitalSign() {
       height,
     });
     setResult(null);
+  }
+
+  function handlePlace(e: React.MouseEvent) {
+    if (!visible) return;
+    const rect = overlayRef.current!.getBoundingClientRect();
+    placeAt((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+  }
+
+  function placeDefault() {
+    const rect = overlayRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const h = boxHeight(BOX_W, rect);
+    placeAt(1 - BOX_W / 2 - 0.06, 1 - h / 2 - 0.06);
+  }
+
+  /** Resize keeping the top-left corner where possible and the box on the page. */
+  function resizeTo(width: number) {
+    const rect = overlayRef.current?.getBoundingClientRect();
+    if (!rect || !placement) return;
+    const w = clamp(width, MIN_BOX_W, maxBoxWidth(0, 0, rect));
+    const h = boxHeight(w, rect);
+    setPlacement({
+      ...placement,
+      x: clamp(placement.x, 0, 1 - w),
+      y: clamp(placement.y, 0, 1 - h),
+      width: w,
+      height: h,
+    });
+    setResult(null);
+  }
+
+  function handleBoxPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (!placement || !overlayRef.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const onHandle = (e.target as HTMLElement).classList.contains('ds-box__handle');
+    dragRef.current = {
+      mode: onHandle ? 'resize' : 'move',
+      startX: e.clientX,
+      startY: e.clientY,
+      start: placement,
+      rect: overlayRef.current.getBoundingClientRect(),
+    };
+  }
+
+  function handleBoxPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const { start, rect } = drag;
+    const dx = (e.clientX - drag.startX) / rect.width;
+    const dy = (e.clientY - drag.startY) / rect.height;
+    if (drag.mode === 'move') {
+      setPlacement({
+        ...start,
+        x: clamp(start.x + dx, 0, 1 - start.width),
+        y: clamp(start.y + dy, 0, 1 - start.height),
+      });
+    } else {
+      const w = clamp(start.width + dx, MIN_BOX_W, maxBoxWidth(start.x, start.y, rect));
+      setPlacement({ ...start, width: w, height: boxHeight(w, rect) });
+    }
+    setResult(null);
+  }
+
+  function handleBoxPointerUp() {
+    dragRef.current = null;
   }
 
   // Keep the password typed for an uploaded certificate in sync.
@@ -264,23 +339,29 @@ export function DigitalSign() {
               )}
 
               {cert && (
-                <div className="notice notice--success" style={{ margin: 0, fontSize: 13 }}>
+                <div
+                  className="notice notice--success"
+                  style={{ margin: 0, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 8 }}
+                >
                   {cert.created ? (
                     <>
-                      Certificate for <strong>{cert.holder}</strong> is ready.{' '}
+                      <span>
+                        Certificate for <strong>{cert.holder}</strong> is ready as{' '}
+                        <code style={{ wordBreak: 'break-all' }}>{cert.fileName}</code>.
+                      </span>
                       <button
-                        className="btn btn-ghost btn-sm"
-                        style={{ padding: '0 4px' }}
+                        className="btn btn-secondary btn-sm"
                         onClick={() => downloadBytes(cert.bytes, cert.fileName, 'application/x-pkcs12')}
                       >
-                        Save it (.p12)
+                        ⬇ Download certificate
                       </button>
-                      <br />
-                      Keep the file and its password to sign future documents as the same
-                      person. Ultra PDF doesn’t keep a copy.
+                      <span>
+                        Download it and keep the password: next time choose <strong>I have one</strong>{' '}
+                        and upload this file to sign as the same person. Ultra PDF doesn’t keep a copy.
+                      </span>
                     </>
                   ) : (
-                    <>Using <strong>{cert.fileName}</strong></>
+                    <span>Using <strong>{cert.fileName}</strong></span>
                   )}
                 </div>
               )}
@@ -304,8 +385,24 @@ export function DigitalSign() {
                 <>
                   <SignaturePad onChange={handleSignature} />
                   <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-                    The handwritten part is optional. Click the page to place the signature box.
+                    The handwritten part is optional. Click the page preview to place the
+                    signature box, then drag it to move it or drag its corner to resize it.
                   </p>
+                  {placement && (
+                    <div className="field" style={{ marginBottom: 0 }}>
+                      <label htmlFor="ds-size" style={{ fontWeight: 400, fontSize: 13 }}>
+                        Signature size: {Math.round(placement.width * 100)}% of page width
+                      </label>
+                      <input
+                        id="ds-size"
+                        type="range"
+                        min={Math.round(MIN_BOX_W * 100)}
+                        max={100}
+                        value={Math.round(placement.width * 100)}
+                        onChange={(e) => resizeTo(Number(e.target.value) / 100)}
+                      />
+                    </div>
+                  )}
                 </>
               )}
 
@@ -341,15 +438,30 @@ export function DigitalSign() {
                 </p>
               )}
 
+              {!effectiveCert ? (
+                <p className="notice notice--info ds-next">
+                  <span>
+                    <strong>Next:</strong> upload or create a certificate in step 1.
+                  </span>
+                </p>
+              ) : (
+                visible &&
+                !placement && (
+                  <div className="notice notice--info ds-next">
+                    <span>
+                      <strong>Next:</strong> click the page preview where the signature should
+                      go. The outlined page is the preview.
+                    </span>
+                    <button className="btn btn-secondary btn-sm" onClick={placeDefault}>
+                      Place it for me (bottom right)
+                    </button>
+                  </div>
+                )
+              )}
+
               <button className="btn btn-primary" onClick={handleSign} disabled={busy || !ready}>
                 {busy ? 'Signing…' : 'Sign & download'}
               </button>
-              {!effectiveCert && (
-                <p className="muted" style={{ fontSize: 12, margin: 0 }}>Choose or create a certificate first.</p>
-              )}
-              {effectiveCert && visible && !placement && (
-                <p className="muted" style={{ fontSize: 12, margin: 0 }}>Click the page to place the signature.</p>
-              )}
               {visible && placement && placement.page !== pageIndex && (
                 <p className="muted" style={{ fontSize: 12, margin: 0 }}>
                   The signature box is on page {placement.page + 1}.
@@ -382,7 +494,10 @@ export function DigitalSign() {
               )}
 
               {doc && (
-                <div className="editor__page" style={{ width: PAGE_WIDTH }}>
+                <div
+                  className={`editor__page${visible && !placement ? ' ds-await' : ''}`}
+                  style={{ width: PAGE_WIDTH }}
+                >
                   <PageCanvas key={pageIndex} doc={doc} pageNumber={pageIndex + 1} width={PAGE_WIDTH} />
                   <div
                     ref={overlayRef}
@@ -399,13 +514,20 @@ export function DigitalSign() {
                           width: `${placement.width * 100}%`,
                           height: `${placement.height * 100}%`,
                         }}
+                        title="Drag to move. Drag the corner to resize."
+                        onClick={(e) => e.stopPropagation()}
+                        onPointerDown={handleBoxPointerDown}
+                        onPointerMove={handleBoxPointerMove}
+                        onPointerUp={handleBoxPointerUp}
+                        onPointerCancel={handleBoxPointerUp}
                       >
-                        {sigUrl && <img src={sigUrl} alt="" className="ds-box__sig" />}
+                        {sigUrl && <img src={sigUrl} alt="" className="ds-box__sig" draggable={false} />}
                         <div className="ds-box__text">
                           <span>Digitally signed by</span>
                           <strong>{effectiveCert?.holder ?? 'Certificate holder'}</strong>
                           <span>Date: when signed</span>
                         </div>
+                        <div className="ds-box__handle" aria-label="Resize signature" />
                       </div>
                     )}
                   </div>
@@ -421,6 +543,17 @@ export function DigitalSign() {
 
 function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
+}
+
+/** Box height (fraction of page height) for a width (fraction of page width). */
+function boxHeight(width: number, rect: DOMRect): number {
+  return (width * rect.width * BOX_ASPECT) / rect.height;
+}
+
+/** Widest box that still fits on the page from this top-left corner. */
+function maxBoxWidth(x: number, y: number, rect: DOMRect): number {
+  const byHeight = ((1 - y) * rect.height) / (rect.width * BOX_ASPECT);
+  return Math.max(MIN_BOX_W, Math.min(1 - x, byHeight));
 }
 
 function messageFor(err: unknown): string {

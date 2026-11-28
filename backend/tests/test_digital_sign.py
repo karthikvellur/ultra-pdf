@@ -112,6 +112,39 @@ def test_encrypted_pdf_is_rejected(p12):
     assert err.value.code == "encrypted"
 
 
+def break_xref(pdf: bytes) -> bytes:
+    """Reproduce a real-world quirk: generation 65536 on object 0, which
+    pyHanko's strict parser rejects."""
+    good = b"0000000000 65535 f"
+    assert good in pdf
+    return pdf.replace(good, b"0000000000 65536 f", 1)
+
+
+def classic_xref_pdf() -> bytes:
+    out = io.BytesIO()
+    pikepdf.open(io.BytesIO(make_pdf())).save(
+        out, object_stream_mode=pikepdf.ObjectStreamMode.disable
+    )
+    return out.getvalue()
+
+
+def test_malformed_xref_pdf_is_repaired_and_signed(p12):
+    signed = sign(break_xref(classic_xref_pdf()), p12)
+    sig = verify_pdf(signed)[0]
+    assert sig["intact"] and sig["valid"]
+
+
+def test_malformed_pdf_that_is_already_signed_is_refused(p12):
+    signed = sign(classic_xref_pdf(), p12)
+    with pytest.raises(SignError) as err:
+        sign(break_xref(signed), p12)
+    assert err.value.code == "malformed_signed_pdf"
+
+
+def test_verify_reads_malformed_xref_pdf():
+    assert verify_pdf(break_xref(classic_xref_pdf())) == []
+
+
 def test_weak_certificate_password_is_rejected():
     with pytest.raises(SignError):
         create_self_signed_p12("Asha", "", "123")

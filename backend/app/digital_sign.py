@@ -29,6 +29,7 @@ from pyhanko_certvalidator import ValidationContext
 from pyhanko import stamp
 from pyhanko.pdf_utils import images, layout
 from pyhanko.pdf_utils.incremental_writer import IncrementalPdfFileWriter
+from pyhanko.pdf_utils.misc import PdfStrictReadError
 from pyhanko.pdf_utils.reader import PdfFileReader
 from pyhanko.sign import fields, signers, timestamps
 from pyhanko.sign.general import SigningError
@@ -188,6 +189,7 @@ def sign_pdf(
 ) -> SignOutcome:
     """Sign `pdf` with PAdES (B-T when a timestamp is applied, else B-B)."""
     _reject_encrypted(pdf)
+    pdf = _repair_if_needed(pdf)
     field_name = _next_field_name(pdf)
 
     stamp_style = None
@@ -266,6 +268,55 @@ def _reject_encrypted(pdf: bytes) -> None:
             "encrypted",
             "This PDF is password-protected. Remove the password first, then sign it.",
         )
+
+
+def _repair_if_needed(pdf: bytes) -> bytes:
+    """pyHanko signs only PDFs that pass its strict parser, so slightly
+    malformed files (e.g. a broken xref table) are rewritten through qpdf
+    first. A rewrite invalidates existing signatures, so a malformed file
+    that is already signed is refused instead."""
+    try:
+        PdfFileReader(io.BytesIO(pdf))
+        return pdf
+    except PdfStrictReadError:
+        pass
+    except Exception:  # noqa: BLE001
+        raise SignError("bad_pdf", "This file couldn't be read as a PDF.")
+
+    try:
+        with pikepdf.open(io.BytesIO(pdf)) as doc:
+            if _has_signature_fields(doc):
+                raise SignError(
+                    "malformed_signed_pdf",
+                    "This PDF is already signed but its internal structure is damaged, "
+                    "so another signature can't be added without breaking the existing one.",
+                )
+            out = io.BytesIO()
+            doc.save(out)
+    except SignError:
+        raise
+    except Exception:  # noqa: BLE001
+        raise SignError("bad_pdf", "This file couldn't be read as a PDF.")
+
+    repaired = out.getvalue()
+    try:
+        PdfFileReader(io.BytesIO(repaired))
+    except Exception:  # noqa: BLE001
+        raise SignError("bad_pdf", "This PDF's structure is damaged and couldn't be repaired for signing.")
+    return repaired
+
+
+def _has_signature_fields(doc: pikepdf.Pdf) -> bool:
+    acroform = doc.Root.get("/AcroForm")
+    if acroform is None:
+        return False
+    stack = list(acroform.get("/Fields", []))
+    while stack:
+        field = stack.pop()
+        if field.get("/FT") == pikepdf.Name.Sig and field.get("/V") is not None:
+            return True
+        stack.extend(field.get("/Kids", []))
+    return False
 
 
 def _next_field_name(pdf: bytes) -> str:
@@ -394,7 +445,10 @@ def verify_pdf(pdf: bytes) -> list[dict]:
     cryptographically; signer identity is reported but NOT judged against a
     trust list (we don't ship one), so the UI must say so."""
     try:
-        reader = PdfFileReader(io.BytesIO(pdf))
+        try:
+            reader = PdfFileReader(io.BytesIO(pdf))
+        except PdfStrictReadError:
+            reader = PdfFileReader(io.BytesIO(pdf), strict=False)
         embedded = list(reader.embedded_signatures)
     except Exception:  # noqa: BLE001
         raise SignError("bad_pdf", "This file couldn't be read as a PDF.")

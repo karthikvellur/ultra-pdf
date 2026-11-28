@@ -3,6 +3,8 @@
 Certificates and their passwords arrive with the request, are used in memory,
 and are never stored or logged. Don't add logging of form fields here.
 """
+import logging
+
 from fastapi import APIRouter, Form, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
 
@@ -18,6 +20,7 @@ from ..digital_sign import (
 )
 
 router = APIRouter(prefix="/api/sign", tags=["sign"])
+log = logging.getLogger(__name__)
 
 MAX_CERT_BYTES = 256 * 1024
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
@@ -25,6 +28,16 @@ MAX_IMAGE_BYTES = 2 * 1024 * 1024
 
 def _fail(exc: SignError, status: int = 422) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": exc.code, "message": exc.message})
+
+
+def _unexpected(action: str) -> HTTPException:
+    # A raw 500 skips the CORS middleware, which the browser reports only as
+    # "Failed to fetch"; an HTTPException keeps the headers and a real message.
+    log.exception("Unexpected error while %s", action)
+    return HTTPException(
+        status_code=500,
+        detail={"code": "internal", "message": f"Something went wrong while {action}. Please try again."},
+    )
 
 
 @router.post("/certificate")
@@ -38,6 +51,8 @@ async def create_certificate(
         p12 = create_self_signed_p12(name, email, password)
     except SignError as exc:
         raise _fail(exc)
+    except Exception:  # noqa: BLE001
+        raise _unexpected("creating the certificate")
     safe = "".join(c for c in name if c.isalnum() or c in " -_").strip() or "certificate"
     return bytes_response(p12, f"{safe}.p12", "application/x-pkcs12")
 
@@ -103,6 +118,8 @@ async def sign(
         )
     except SignError as exc:
         raise _fail(exc)
+    except Exception:  # noqa: BLE001
+        raise _unexpected("signing the PDF")
 
     stem = file.filename or "document.pdf"
     stem = stem[:-4] if stem.lower().endswith(".pdf") else stem
@@ -121,3 +138,5 @@ async def verify(file: UploadFile):
         return {"signatures": await run_in_threadpool(verify_pdf, pdf)}
     except SignError as exc:
         raise _fail(exc, 400)
+    except Exception:  # noqa: BLE001
+        raise _unexpected("checking signatures")
