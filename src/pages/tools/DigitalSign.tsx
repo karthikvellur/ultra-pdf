@@ -359,6 +359,11 @@ export function DigitalSign() {
                         Download it and keep the password: next time choose <strong>I have one</strong>{' '}
                         and upload this file to sign as the same person. Ultra PDF doesn’t keep a copy.
                       </span>
+                      <span>
+                        A certificate you create here vouches for itself, so Adobe Acrobat shows
+                        “Signature validity is UNKNOWN” until the reader trusts it. The document is
+                        still protected against changes.
+                      </span>
                     </>
                   ) : (
                     <span>Using <strong>{cert.fileName}</strong></span>
@@ -436,6 +441,29 @@ export function DigitalSign() {
                     'The timestamp server didn’t respond, so it was signed without a timestamp. '}
                   Check it with <Link to="/tools/verify-signature">Verify Signatures</Link>.
                 </p>
+              )}
+              {result && (
+                <details className="notice notice--info ds-acrobat" style={{ margin: 0, fontSize: 13 }}>
+                  <summary>Acrobat says “Signature validity is UNKNOWN”?</summary>
+                  <p>
+                    That’s expected for a certificate you created yourself. Acrobat confirms the
+                    document hasn’t changed and the timestamp is valid, but it can’t confirm who
+                    owns the certificate because no certificate authority vouched for it.
+                  </p>
+                  <p>To trust it on your computer:</p>
+                  <ol>
+                    <li>In the Signature Properties dialog, click <strong>Show Signer’s Certificate</strong>.</li>
+                    <li>On the <strong>Trust</strong> tab, click <strong>Add to Trusted Certificates</strong>.</li>
+                    <li>Tick <strong>Use this certificate as a trusted root</strong> and click <strong>OK</strong>.</li>
+                    <li>Click <strong>Validate Signature</strong>. It now shows as valid.</li>
+                  </ol>
+                  <p>
+                    Other people who open the file still see UNKNOWN unless they do the same. For a
+                    signature every reader trusts automatically, sign with a certificate from a
+                    certificate authority Adobe trusts (such as GlobalSign or DigiCert) using{' '}
+                    <strong>I have one</strong>.
+                  </p>
+                </details>
               )}
 
               {!effectiveCert ? (

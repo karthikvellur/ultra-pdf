@@ -662,3 +662,15 @@
 
 .sig-result__details dt { color: var(--color-text-muted); }
 .sig-result__details dd { margin: 0; overflow-wrap: anywhere; }
+
+.ds-acrobat summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ds-acrobat p,
+.ds-acrobat ol {
+  margin: 8px 0 0;
+}
+.ds-acrobat ol {
+  padding-left: 20px;
+}
