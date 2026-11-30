@@ -61,7 +61,7 @@ export function AddPageNumbers() {
     .replace('{total}', String(doc?.numPages ?? 1));
 
   return (
-    <ToolShell tool={TOOL}>
+    <ToolShell tool={TOOL} rewrites={file?.bytes}>
       {!file ? (
         <Dropzone label="Drop a PDF to number" onFiles={handleFiles} />
       ) : (

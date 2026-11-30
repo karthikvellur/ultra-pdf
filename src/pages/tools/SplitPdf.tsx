@@ -45,7 +45,7 @@ export function SplitPdf() {
   }
 
   return (
-    <ToolShell tool={TOOL}>
+    <ToolShell tool={TOOL} rewrites={file?.bytes}>
       {!file ? (
         <Dropzone label="Drop a PDF to split" onFiles={handleFiles} />
       ) : (

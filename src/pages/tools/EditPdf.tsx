@@ -283,7 +283,7 @@ export function EditPdf() {
   const pageAnnotations = annotations.filter((a) => a.pageIndex === pageIndex);
 
   return (
-    <ToolShell tool={TOOL}>
+    <ToolShell tool={TOOL} rewrites={file?.bytes}>
       {!file ? (
         <Dropzone label="Drop a PDF to edit" onFiles={handleFiles} />
       ) : (

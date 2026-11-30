@@ -47,7 +47,7 @@ export function AddWatermark() {
   }
 
   return (
-    <ToolShell tool={TOOL}>
+    <ToolShell tool={TOOL} rewrites={file?.bytes}>
       {!file ? (
         <Dropzone label="Drop a PDF to watermark" onFiles={handleFiles} />
       ) : (

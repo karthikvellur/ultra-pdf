@@ -119,7 +119,7 @@ export function RemoveWatermark() {
   const pageRegions = regions.filter((r) => r.page === pageIndex);
 
   return (
-    <ToolShell tool={TOOL}>
+    <ToolShell tool={TOOL} rewrites={file?.bytes}>
       {!file ? (
         <Dropzone label="Drop a watermarked PDF" onFiles={handleFiles} />
       ) : (

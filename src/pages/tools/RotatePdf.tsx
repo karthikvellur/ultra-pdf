@@ -76,7 +76,7 @@ export function RotatePdf() {
   const hasRotations = Object.values(rotations).some((t) => t !== 0);
 
   return (
-    <ToolShell tool={TOOL}>
+    <ToolShell tool={TOOL} rewrites={file?.bytes}>
       {!file ? (
         <Dropzone label="Drop a PDF to rotate" onFiles={handleFiles} />
       ) : (

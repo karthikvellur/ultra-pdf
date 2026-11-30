@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ToolShell } from '@/components/ToolShell';
 import { Dropzone } from '@/components/Dropzone';
 import { getTool } from '@/tools/registry';
@@ -19,6 +19,7 @@ export function MergePdf() {
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [seq, setSeq] = useState(0);
+  const signedInputs = useMemo(() => items.map((i) => i.bytes), [items]);
 
   async function handleFiles(files: File[]) {
     const loaded: Item[] = [];
@@ -60,7 +61,7 @@ export function MergePdf() {
   }
 
   return (
-    <ToolShell tool={TOOL}>
+    <ToolShell tool={TOOL} rewrites={signedInputs}>
       <Dropzone
         multiple
         label="Drop PDFs to merge"

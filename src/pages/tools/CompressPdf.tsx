@@ -57,7 +57,7 @@ export function CompressPdf() {
       : 0;
 
   return (
-    <ToolShell tool={TOOL}>
+    <ToolShell tool={TOOL} rewrites={file?.bytes}>
       <ServerGate requiredTool="ghostscript">
         {!file ? (
           <Dropzone label="Drop a PDF to compress" onFiles={handleFiles} />

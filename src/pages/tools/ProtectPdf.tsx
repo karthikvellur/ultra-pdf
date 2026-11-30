@@ -57,7 +57,7 @@ export function ProtectPdf() {
   }
 
   return (
-    <ToolShell tool={TOOL}>
+    <ToolShell tool={TOOL} rewrites={file?.bytes}>
       <ServerGate requiredTool="qpdf">
         {!file ? (
           <Dropzone label="Drop a PDF to protect" onFiles={handleFiles} />

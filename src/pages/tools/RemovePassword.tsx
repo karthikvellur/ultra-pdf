@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ToolShell } from '@/components/ToolShell';
 import { Dropzone } from '@/components/Dropzone';
 import { getTool } from '@/tools/registry';
@@ -50,6 +50,7 @@ export function RemovePassword() {
 
   const [entries, setEntries] = useState<Entry[]>([]);
   const [seq, setSeq] = useState(0);
+  const signedInputs = useMemo(() => entries.map((e) => e.bytes), [entries]);
   const [globalPassword, setGlobalPassword] = useState('');
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchDownloading, setBatchDownloading] = useState(false);
@@ -223,7 +224,7 @@ export function RemovePassword() {
   ).length;
 
   return (
-    <ToolShell tool={TOOL}>
+    <ToolShell tool={TOOL} rewrites={signedInputs}>
       <div className="unlock-layout">
         <div className="unlock-layout__rail">
           <Dropzone
